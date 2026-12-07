@@ -2,16 +2,15 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function Profile() {
   const { user, updateUser } = useAuth();
+  const { showToast } = useToast();
 
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [photo, setPhoto] = useState(user?.photo || "");
-
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   // Update fields when user information changes
   useEffect(() => {
@@ -29,12 +28,14 @@ export default function Profile() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setError("Please select an image file.");
+      showToast("Please select an image file.", "error");
+      e.target.value = "";
       return;
     }
 
     if (file.size > 1024 * 1024) {
-      setError("Please choose an image smaller than 1MB.");
+      showToast("Please choose an image smaller than 1MB.", "error");
+      e.target.value = "";
       return;
     }
 
@@ -42,12 +43,14 @@ export default function Profile() {
 
     reader.onloadend = () => {
       setPhoto(reader.result);
-      setError("");
-      setMessage("");
+      showToast("Profile photo selected successfully!", "success");
     };
 
     reader.onerror = () => {
-      setError("Could not read this image. Please try another one.");
+      showToast(
+        "Could not read this image. Please try another one.",
+        "error"
+      );
     };
 
     reader.readAsDataURL(file);
@@ -57,29 +60,34 @@ export default function Profile() {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    setMessage("");
-    setError("");
-
     const trimmedName = name.trim();
     const trimmedEmail = email.trim().toLowerCase();
 
     if (!trimmedName || !trimmedEmail) {
-      setError("Name and email are required.");
+      showToast("Name and email are required.", "error");
       return;
     }
 
-    const users = JSON.parse(
-      localStorage.getItem("gatetix_users") || "[]"
-    );
+    let users = [];
+
+    try {
+      users = JSON.parse(
+        localStorage.getItem("gatetix_users") || "[]"
+      );
+    } catch (error) {
+      console.error("Error reading users:", error);
+      showToast("Could not check your account details.", "error");
+      return;
+    }
 
     const emailTaken = users.some(
-      u =>
-        u.email.toLowerCase() === trimmedEmail &&
-        u.email.toLowerCase() !== user.email.toLowerCase()
+      (u) =>
+        u.email?.toLowerCase() === trimmedEmail &&
+        u.email?.toLowerCase() !== user.email?.toLowerCase()
     );
 
     if (emailTaken) {
-      setError("This email address is already being used.");
+      showToast("This email address is already being used.", "error");
       return;
     }
 
@@ -92,10 +100,16 @@ export default function Profile() {
 
     try {
       updateUser(updatedUser);
-      setMessage("Your profile has been updated successfully!");
+      showToast(
+        "Your profile has been updated successfully!",
+        "success"
+      );
     } catch (err) {
       console.error("Profile update error:", err);
-      setError("Could not save your changes. Please try again.");
+      showToast(
+        "Could not save your changes. Please try again.",
+        "error"
+      );
     }
   };
 
@@ -104,7 +118,6 @@ export default function Profile() {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center px-4">
         <div className="bg-white rounded-2xl shadow-md border border-slate-200 p-10 text-center max-w-md w-full">
-
           <div className="text-5xl mb-4">👤</div>
 
           <h2 className="text-2xl font-extrabold text-slate-900">
@@ -121,7 +134,6 @@ export default function Profile() {
           >
             Login to GateTix →
           </Link>
-
         </div>
       </div>
     );
@@ -133,7 +145,6 @@ export default function Profile() {
       {/* PAGE HEADER */}
       <section className="bg-slate-900 text-white py-12 px-6">
         <div className="max-w-5xl mx-auto">
-
           <span className="inline-block bg-amber-400 text-slate-900 text-xs font-bold px-4 py-2 rounded-full mb-4">
             ACCOUNT SETTINGS
           </span>
@@ -145,23 +156,19 @@ export default function Profile() {
           <p className="text-slate-300 mt-3">
             Manage your personal information and account security.
           </p>
-
         </div>
       </section>
 
       {/* MAIN CONTENT */}
       <main className="max-w-5xl mx-auto px-5 md:px-6 py-12">
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-7">
 
           {/* LEFT PROFILE CARD */}
           <div className="bg-slate-900 text-white rounded-2xl p-7 shadow-sm h-fit">
-
             <div className="flex flex-col items-center text-center">
 
               {/* PROFILE IMAGE */}
               <div className="w-32 h-32 rounded-full overflow-hidden bg-amber-400 border-4 border-white/20 flex items-center justify-center">
-
                 {photo ? (
                   <img
                     src={photo}
@@ -173,7 +180,6 @@ export default function Profile() {
                     {name.charAt(0).toUpperCase() || "U"}
                   </span>
                 )}
-
               </div>
 
               <h2 className="text-xl font-bold mt-5">
@@ -187,11 +193,9 @@ export default function Profile() {
               <span className="mt-4 bg-amber-400 text-slate-900 px-4 py-2 rounded-full text-xs font-bold capitalize">
                 {user.role}
               </span>
-
             </div>
 
             <div className="border-t border-white/10 mt-7 pt-6">
-
               <p className="text-xs text-slate-400 uppercase font-bold tracking-wider mb-3">
                 Account Overview
               </p>
@@ -200,9 +204,7 @@ export default function Profile() {
                 Keep your GateTix account information up to date
                 so you can manage your event bookings easily.
               </p>
-
             </div>
-
           </div>
 
           {/* RIGHT SIDE */}
@@ -210,7 +212,6 @@ export default function Profile() {
 
             {/* EDIT PROFILE FORM */}
             <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
               <div className="bg-slate-900 text-white p-6">
                 <p className="text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
                   PERSONAL INFORMATION
@@ -232,9 +233,7 @@ export default function Profile() {
 
                 {/* PHOTO UPLOAD */}
                 <div className="flex flex-col sm:flex-row items-center gap-5 pb-6 border-b border-slate-200">
-
                   <div className="w-24 h-24 rounded-full overflow-hidden bg-amber-400 flex items-center justify-center flex-shrink-0">
-
                     {photo ? (
                       <img
                         src={photo}
@@ -246,11 +245,9 @@ export default function Profile() {
                         {name.charAt(0).toUpperCase() || "U"}
                       </span>
                     )}
-
                   </div>
 
                   <div className="text-center sm:text-left">
-
                     <h3 className="font-bold text-slate-900">
                       Profile Photo
                     </h3>
@@ -273,9 +270,7 @@ export default function Profile() {
                     <p className="text-xs text-slate-400 mt-2">
                       JPG, PNG or other image formats. Maximum 1MB.
                     </p>
-
                   </div>
-
                 </div>
 
                 {/* NAME */}
@@ -287,10 +282,7 @@ export default function Profile() {
                   <input
                     type="text"
                     value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      setMessage("");
-                    }}
+                    onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your full name"
                     className="w-full bg-slate-50 border border-slate-200 p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 transition"
                     required
@@ -306,10 +298,7 @@ export default function Profile() {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setMessage("");
-                    }}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email address"
                     className="w-full bg-slate-50 border border-slate-200 p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 transition"
                     required
@@ -334,20 +323,6 @@ export default function Profile() {
                   </p>
                 </div>
 
-                {/* ERROR MESSAGE */}
-                {error && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-sm">
-                    <span className="font-bold">Error:</span> {error}
-                  </div>
-                )}
-
-                {/* SUCCESS MESSAGE */}
-                {message && (
-                  <div className="bg-green-50 border border-green-200 text-green-700 p-4 rounded-xl text-sm">
-                    ✓ {message}
-                  </div>
-                )}
-
                 {/* SAVE BUTTON */}
                 <button
                   type="submit"
@@ -357,20 +332,16 @@ export default function Profile() {
                 </button>
 
               </form>
-
             </section>
 
             {/* PASSWORD AND SECURITY */}
             <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8">
-
               <div className="flex items-start gap-4">
-
                 <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-2xl flex-shrink-0">
                   🔒
                 </div>
 
                 <div className="flex-1">
-
                   <p className="text-amber-600 text-xs font-bold uppercase tracking-wider mb-2">
                     ACCOUNT SECURITY
                   </p>
@@ -390,23 +361,13 @@ export default function Profile() {
                   >
                     Change Password →
                   </Link>
-
                 </div>
-
               </div>
-
             </section>
 
           </div>
-
         </div>
-
       </main>
-
-      {/* FOOTER */}
-      <footer className="bg-slate-950 text-slate-400 py-6 px-6 text-center text-sm">
-        © 2026 GateTix. All rights reserved.
-      </footer>
 
     </div>
   );

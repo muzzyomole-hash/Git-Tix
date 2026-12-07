@@ -2,22 +2,29 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { showToast } = useToast();
 
   const handleLogin = (e) => {
     e.preventDefault();
-    setError("");
 
     try {
       const user = login(email.trim(), password);
+
+      if (!user) {
+        showToast("Login failed. Please check your details.", "error");
+        return;
+      }
+
+      showToast("Login successful! Welcome back.", "success");
 
       if (user.role === "admin") {
         navigate("/admin");
@@ -28,20 +35,20 @@ export default function Login() {
       }
     } catch (err) {
       console.error("Login error:", err);
-      setError(err.message || "Login failed. Please try again.");
+      showToast(
+        err.message || "Login failed. Please try again.",
+        "error"
+      );
     }
   };
 
   return (
     <div className="min-h-screen bg-slate-100 flex items-center justify-center px-4 py-12">
-
       <div className="w-full max-w-5xl grid md:grid-cols-2 bg-white rounded-3xl overflow-hidden shadow-xl border border-slate-200">
 
         {/* LEFT SIDE - WELCOME SECTION */}
         <div className="bg-slate-900 text-white p-8 md:p-12 flex flex-col justify-between relative overflow-hidden">
-
           <div className="relative z-10">
-
             <Link to="/" className="text-3xl font-extrabold text-amber-400">
               GateTix 🎟️
             </Link>
@@ -65,7 +72,6 @@ export default function Login() {
                 organised in one place.
               </p>
             </div>
-
           </div>
 
           <div className="relative z-10 mt-16">
@@ -77,12 +83,10 @@ export default function Login() {
           {/* Decorative circles */}
           <div className="absolute -right-24 -bottom-24 w-80 h-80 border-[40px] border-amber-400/10 rounded-full" />
           <div className="absolute right-10 top-10 w-32 h-32 border-[20px] border-white/5 rounded-full" />
-
         </div>
 
         {/* RIGHT SIDE - LOGIN FORM */}
         <div className="p-8 md:p-12 flex flex-col justify-center">
-
           <div className="mb-8">
             <p className="text-amber-600 font-bold text-sm uppercase tracking-wider mb-2">
               ACCOUNT ACCESS
@@ -96,14 +100,6 @@ export default function Login() {
               Enter your details to access your account.
             </p>
           </div>
-
-          {/* ERROR MESSAGE */}
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-xl mb-6 text-sm">
-              <p className="font-semibold">Login unsuccessful</p>
-              <p className="mt-1">{error}</p>
-            </div>
-          )}
 
           {/* LOGIN FORM */}
           <form onSubmit={handleLogin} className="space-y-5">
@@ -157,7 +153,6 @@ export default function Login() {
             >
               Login to Account →
             </button>
-
           </form>
 
           {/* REGISTER LINK */}
@@ -172,13 +167,7 @@ export default function Login() {
               </Link>
             </p>
           </div>
-
-          <p className="text-center text-xs text-slate-400 mt-8">
-            © 2026 GateTix. All rights reserved.
-          </p>
-
         </div>
-
       </div>
     </div>
   );

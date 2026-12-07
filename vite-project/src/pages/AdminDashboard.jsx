@@ -188,10 +188,6 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Footer */}
-        <p className="text-center text-sm text-slate-400 mt-10">
-          © 2026 GateTix. All rights reserved.
-        </p>
 
       </div>
     </div>

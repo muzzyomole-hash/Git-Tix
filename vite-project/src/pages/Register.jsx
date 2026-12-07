@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useToast } from "../context/ToastContext";
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -13,6 +14,7 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
 
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   // Password validation
   const passwordChecks = {
@@ -38,43 +40,70 @@ export default function Register() {
     e.preventDefault();
 
     if (!passwordIsValid) {
-      alert(
-        "Password must be at least 8 characters and include an uppercase letter, a number and a special character."
+      showToast(
+        "Password must be at least 8 characters and include an uppercase letter, a number and a special character.",
+        "error"
       );
       return;
     }
 
-    const users = JSON.parse(
-      localStorage.getItem("gatetix_users") || "[]"
-    );
-
+    const trimmedName = form.name.trim();
     const trimmedEmail = form.email.trim().toLowerCase();
 
+    if (!trimmedName || !trimmedEmail) {
+      showToast("Please enter your name and email address.", "error");
+      return;
+    }
+
+    let users = [];
+
+    try {
+      users = JSON.parse(
+        localStorage.getItem("gatetix_users") || "[]"
+      );
+
+      if (!Array.isArray(users)) {
+        users = [];
+      }
+    } catch (error) {
+      console.error("Error reading registered users:", error);
+      showToast("Could not access user accounts. Please try again.", "error");
+      return;
+    }
+
     const existingUser = users.find(
-      (user) => user.email.toLowerCase() === trimmedEmail
+      (user) => user.email?.toLowerCase() === trimmedEmail
     );
 
     if (existingUser) {
-      alert("This email is already registered!");
+      showToast("This email is already registered!", "error");
       return;
     }
 
     const newUser = {
       ...form,
-      name: form.name.trim(),
+      name: trimmedName,
       email: trimmedEmail,
     };
 
     users.push(newUser);
 
-    localStorage.setItem(
-      "gatetix_users",
-      JSON.stringify(users)
-    );
+    try {
+      localStorage.setItem(
+        "gatetix_users",
+        JSON.stringify(users)
+      );
 
-    alert("Account created successfully! Please login.");
+      showToast(
+        "Account created successfully! Please login.",
+        "success"
+      );
 
-    navigate("/login");
+      navigate("/login");
+    } catch (error) {
+      console.error("Registration error:", error);
+      showToast("Could not create your account. Please try again.", "error");
+    }
   };
 
   const inputStyle =
@@ -322,10 +351,6 @@ export default function Register() {
             </p>
 
           </div>
-
-          <p className="text-center text-xs text-slate-400 mt-8">
-            © 2026 GateTix. All rights reserved.
-          </p>
 
         </div>
 

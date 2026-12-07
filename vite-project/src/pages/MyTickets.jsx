@@ -2,10 +2,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function MyTickets() {
   const [tickets, setTickets] = useState([]);
+  const [refundTicketCode, setRefundTicketCode] = useState(null);
+
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   // Load tickets from localStorage
   useEffect(() => {
@@ -15,7 +19,7 @@ export default function MyTickets() {
           JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
 
         const userTickets = savedTickets.filter(
-          ticket => ticket.user_email === user?.email
+          (ticket) => ticket.user_email === user?.email
         );
 
         setTickets(userTickets);
@@ -34,40 +38,50 @@ export default function MyTickets() {
     };
   }, [user]);
 
-  // Request refund
+  // Show refund confirmation
   const requestRefund = (ticketCode) => {
-    const confirmRefund = window.confirm(
-      "Are you sure you want to request a refund?"
-    );
+    setRefundTicketCode(ticketCode);
+  };
 
-    if (!confirmRefund) return;
+  // Confirm refund
+  const confirmRefund = () => {
+    if (!refundTicketCode) return;
 
-    const allTickets =
-      JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
+    try {
+      const allTickets =
+        JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
 
-    const updatedTickets = allTickets.map(ticket =>
-      (ticket.ticket_code || ticket.code) === ticketCode
-        ? { ...ticket, status: "refund requested" }
-        : ticket
-    );
+      const updatedTickets = allTickets.map((ticket) =>
+        (ticket.ticket_code || ticket.code) === refundTicketCode &&
+        ticket.user_email === user?.email &&
+        ticket.status === "paid"
+          ? { ...ticket, status: "refund requested" }
+          : ticket
+      );
 
-    localStorage.setItem(
-      "gatetix_tickets",
-      JSON.stringify(updatedTickets)
-    );
+      localStorage.setItem(
+        "gatetix_tickets",
+        JSON.stringify(updatedTickets)
+      );
 
-    setTickets(
-      updatedTickets.filter(
-        ticket => ticket.user_email === user?.email
-      )
-    );
+      setTickets(
+        updatedTickets.filter(
+          (ticket) => ticket.user_email === user?.email
+        )
+      );
 
-    alert("Refund request submitted successfully!");
+      setRefundTicketCode(null);
+
+      showToast("Refund request submitted successfully!", "success");
+    } catch (error) {
+      console.error("Refund error:", error);
+      showToast("Unable to submit refund request. Please try again.", "error");
+    }
   };
 
   // Count paid tickets
   const paidTickets = tickets.filter(
-    ticket => ticket.status === "paid"
+    (ticket) => ticket.status === "paid"
   ).length;
 
   return (
@@ -76,7 +90,6 @@ export default function MyTickets() {
       {/* PAGE HEADER */}
       <section className="bg-slate-900 text-white py-12 px-6">
         <div className="max-w-6xl mx-auto">
-
           <span className="inline-block bg-amber-400 text-slate-900 text-xs font-bold px-4 py-2 rounded-full mb-4">
             YOUR BOOKINGS
           </span>
@@ -89,7 +102,6 @@ export default function MyTickets() {
             All your event tickets in one place. View your bookings
             and manage your purchased tickets.
           </p>
-
         </div>
       </section>
 
@@ -131,7 +143,6 @@ export default function MyTickets() {
 
         {/* SECTION HEADING */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900">
               Your Bookings
@@ -148,14 +159,11 @@ export default function MyTickets() {
           >
             Explore More Events →
           </Link>
-
         </div>
 
         {/* NO TICKETS */}
         {tickets.length === 0 ? (
-
           <div className="bg-white border border-slate-200 rounded-2xl shadow-sm text-center py-16 px-6">
-
             <div className="text-6xl mb-5">
               🎟️
             </div>
@@ -175,21 +183,16 @@ export default function MyTickets() {
             >
               Explore Events →
             </Link>
-
           </div>
-
         ) : (
 
           /* TICKET CARDS */
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
             {tickets.map((ticket, index) => {
-
               const ticketCode =
                 ticket.ticket_code || ticket.code;
 
               return (
-
                 <div
                   key={ticketCode || index}
                   className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-lg transition"
@@ -197,9 +200,7 @@ export default function MyTickets() {
 
                   {/* NAVY TICKET HEADER */}
                   <div className="bg-slate-900 text-white p-5 relative">
-
                     <div className="flex justify-between items-start gap-3">
-
                       <div>
                         <p className="text-amber-400 text-xs font-bold uppercase tracking-wider">
                           GATETIX EVENT PASS
@@ -213,14 +214,11 @@ export default function MyTickets() {
                       <span className="text-3xl">
                         🎟️
                       </span>
-
                     </div>
-
                   </div>
 
                   {/* TICKET DETAILS */}
                   <div className="p-5">
-
                     <div className="grid grid-cols-2 gap-5">
 
                       <div>
@@ -258,13 +256,15 @@ export default function MyTickets() {
                           Booking Status
                         </p>
 
-                        <span className={`inline-block mt-1 px-3 py-1 rounded-full text-xs font-bold capitalize ${
-                          ticket.status === "paid"
-                            ? "bg-green-100 text-green-700"
-                            : ticket.status === "refund requested"
-                            ? "bg-red-100 text-red-700"
-                            : "bg-amber-100 text-amber-700"
-                        }`}>
+                        <span
+                          className={`inline-block mt-1 px-3 py-1 rounded-full text-xs font-bold capitalize ${
+                            ticket.status === "paid"
+                              ? "bg-green-100 text-green-700"
+                              : ticket.status === "refund requested"
+                              ? "bg-red-100 text-red-700"
+                              : "bg-amber-100 text-amber-700"
+                          }`}
+                        >
                           {ticket.status}
                         </span>
                       </div>
@@ -276,7 +276,6 @@ export default function MyTickets() {
 
                     {/* TICKET CODE */}
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-
                       <div>
                         <p className="text-xs text-slate-400 uppercase font-semibold">
                           Ticket Code
@@ -288,38 +287,62 @@ export default function MyTickets() {
                       </div>
 
                       {ticket.status === "paid" && (
-
                         <button
                           onClick={() => requestRefund(ticketCode)}
                           className="border border-red-200 text-red-500 hover:bg-red-50 px-4 py-2 rounded-xl font-semibold text-sm transition"
                         >
                           Request Refund
                         </button>
-
                       )}
 
                     </div>
-
                   </div>
 
                   {/* BOTTOM ACCENT */}
                   <div className="h-1.5 bg-amber-400" />
-
                 </div>
-
               );
             })}
-
           </div>
-
         )}
-
       </main>
 
-      {/* FOOTER */}
-      <footer className="bg-slate-950 text-slate-400 py-6 px-6 text-center text-sm">
-        © 2026 GateTix. All rights reserved.
-      </footer>
+      {/* REFUND CONFIRMATION MODAL */}
+      {refundTicketCode && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white w-full max-w-md rounded-2xl p-7 shadow-2xl">
+
+            <div className="text-4xl text-center mb-4">
+              ⚠️
+            </div>
+
+            <h2 className="text-2xl font-extrabold text-slate-900 text-center">
+              Confirm Refund Request
+            </h2>
+
+            <p className="text-slate-500 text-center mt-3">
+              Are you sure you want to request a refund for this ticket?
+            </p>
+
+            <div className="flex gap-3 mt-7">
+              <button
+                onClick={() => setRefundTicketCode(null)}
+                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={confirmRefund}
+                className="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition"
+              >
+                Confirm Refund
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
 
     </div>
   );

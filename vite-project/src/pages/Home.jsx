@@ -379,10 +379,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* FOOTER */}
-      <footer className="bg-slate-950 text-slate-400 py-6 px-6 text-center text-sm">
-        © 2026 GateTix. All rights reserved.
-      </footer>
     </div>
   );
 }

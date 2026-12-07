@@ -1,7 +1,7 @@
-
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 // Sample events
 const sampleEvents = [
@@ -80,6 +80,7 @@ export default function EventDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   const [event, setEvent] = useState(null);
   const [tier, setTier] = useState("");
@@ -96,7 +97,7 @@ export default function EventDetail() {
       const allEvents = [...sampleEvents, ...savedEvents];
 
       const foundEvent = allEvents.find(
-        (item) => String(item.id) === String(id)
+        (item) => String(item.id) === String(id),
       );
 
       if (foundEvent) {
@@ -109,12 +110,9 @@ export default function EventDetail() {
               (ticket) =>
                 String(ticket.event_id) === String(foundEvent.id) &&
                 ticket.tier === t.name &&
-                ticket.status === "paid"
+                ticket.status === "paid",
             )
-            .reduce(
-              (total, ticket) => total + Number(ticket.quantity || 0),
-              0
-            );
+            .reduce((total, ticket) => total + Number(ticket.quantity || 0), 0);
 
           return {
             ...t,
@@ -131,9 +129,10 @@ export default function EventDetail() {
       }
     } catch (error) {
       console.error("Error loading event:", error);
+      showToast("Unable to load event details.", "error");
       setEvent(null);
     }
-  }, [id]);
+  }, [id, showToast]);
 
   // Reservation countdown
   useEffect(() => {
@@ -142,9 +141,6 @@ export default function EventDetail() {
     const timer = setInterval(() => {
       setTimeLeft((previous) => {
         if (previous <= 1) {
-          clearInterval(timer);
-          setOrder(null);
-          alert("Reservation expired. Please reserve again.");
           return 0;
         }
 
@@ -155,57 +151,63 @@ export default function EventDetail() {
     return () => clearInterval(timer);
   }, [order]);
 
+  // Handle expired reservation
+  useEffect(() => {
+    if (order && timeLeft === 0) {
+      setOrder(null);
+      showToast("Reservation expired. Please reserve again.", "error");
+    }
+  }, [timeLeft, order, showToast]);
+
   // Reserve tickets
   const reserve = () => {
     if (!user) {
+      showToast("Please log in to reserve tickets.", "info");
       navigate("/login");
       return;
     }
 
     if (!tier) {
-      alert("Please select a ticket type.");
+      showToast("Please select a ticket type.", "error");
       return;
     }
 
-    if (!Number.isInteger(Number(qty)) || qty < 1 || qty > 10) {
-      alert("You can reserve between 1 and 10 tickets.");
+    if (!Number.isInteger(Number(qty)) || Number(qty) < 1 || Number(qty) > 10) {
+      showToast("You can reserve between 1 and 10 tickets.", "error");
       return;
     }
 
     const selectedTier = event.tiers?.find(
-      (item) => String(item.id) === String(tier)
+      (item) => String(item.id) === String(tier),
     );
 
     if (!selectedTier) {
-      alert("Ticket type not found.");
+      showToast("Ticket type not found.", "error");
       return;
     }
 
-    const tickets =
-      JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
+    const tickets = JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
 
     const ticketsSold = tickets
       .filter(
         (ticket) =>
           String(ticket.event_id) === String(event.id) &&
           ticket.tier === selectedTier.name &&
-          ticket.status === "paid"
+          ticket.status === "paid",
       )
-      .reduce(
-        (total, ticket) => total + Number(ticket.quantity || 0),
-        0
-      );
+      .reduce((total, ticket) => total + Number(ticket.quantity || 0), 0);
 
     const sold = Math.max(Number(selectedTier.sold || 0), ticketsSold);
+
     const available = Number(selectedTier.quantity) - sold;
 
     if (available <= 0) {
-      alert("Sorry, this ticket type is sold out.");
+      showToast("Sorry, this ticket type is sold out.", "error");
       return;
     }
 
-    if (qty > available) {
-      alert(`Only ${available} tickets are available.`);
+    if (Number(qty) > available) {
+      showToast(`Only ${available} tickets are available.`, "error");
       return;
     }
 
@@ -222,21 +224,23 @@ export default function EventDetail() {
 
     setOrder(newOrder);
     setTimeLeft(600);
+
+    showToast(
+      "Tickets reserved successfully! Complete your payment.",
+      "success",
+    );
   };
 
-  // Mock payment
+  // Complete payment and record ticket sale
   const pay = () => {
     if (!order) return;
 
-    const tickets =
-      JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
+    const tickets = JSON.parse(localStorage.getItem("gatetix_tickets")) || [];
 
-    const selectedTier = event.tiers.find(
-      (t) => t.name === order.tier
-    );
+    const selectedTier = event.tiers.find((t) => t.name === order.tier);
 
     if (!selectedTier) {
-      alert("Ticket type not found.");
+      showToast("Ticket type not found.", "error");
       return;
     }
 
@@ -245,47 +249,106 @@ export default function EventDetail() {
         (ticket) =>
           String(ticket.event_id) === String(event.id) &&
           ticket.tier === order.tier &&
-          ticket.status === "paid"
+          ticket.status === "paid",
       )
-      .reduce(
-        (total, ticket) => total + Number(ticket.quantity || 0),
-        0
-      );
+      .reduce((total, ticket) => total + Number(ticket.quantity || 0), 0);
 
     const sold = Math.max(Number(selectedTier.sold || 0), ticketsSold);
+
     const available = Number(selectedTier.quantity) - sold;
 
     if (order.quantity > available) {
-      alert("Sorry, there are no longer enough tickets available.");
+      showToast(
+        "Sorry, there are no longer enough tickets available.",
+        "error",
+      );
       setOrder(null);
       return;
     }
 
+    const purchaseDate = new Date().toISOString();
+
+    // Create ticket sale record
     const newTicket = {
-      ...order,
-      user_email: user.email,
+      id: Date.now(),
+      order_id: order.id,
+
+      event_id: event.id,
+      event_title: event.title,
+
+      // Organiser who created this event
+      organiser_email: event.organiser_email || "",
+
+      // Customer who bought the ticket
+      user_email: user?.email || "",
+
+      tier: order.tier,
+      quantity: Number(order.quantity),
+
+      price: Number(selectedTier.price),
+      total_amount: Number(selectedTier.price) * Number(order.quantity),
+
+      purchase_date: purchaseDate,
+      created_at: purchaseDate,
+
       status: "paid",
+      checked_in: false,
+
       ticket_code:
         "GTX-" + Math.random().toString(36).substring(2, 10).toUpperCase(),
     };
 
+    // Save ticket sale
     tickets.push(newTicket);
 
     localStorage.setItem("gatetix_tickets", JSON.stringify(tickets));
 
+    // Update event ticket sales
+    const savedEvents =
+      JSON.parse(localStorage.getItem("gatetix_events")) || [];
+
+    const updatedEvents = savedEvents.map((savedEvent) => {
+      if (String(savedEvent.id) !== String(event.id)) {
+        return savedEvent;
+      }
+
+      return {
+        ...savedEvent,
+        sold: Number(savedEvent.sold || 0) + Number(order.quantity),
+        available: Math.max(
+          0,
+          Number(savedEvent.available || 0) - Number(order.quantity),
+        ),
+        tiers: (savedEvent.tiers || []).map((savedTier) =>
+          savedTier.name === order.tier
+            ? {
+                ...savedTier,
+                sold: Number(savedTier.sold || 0) + Number(order.quantity),
+              }
+            : savedTier,
+        ),
+      };
+    });
+
+    localStorage.setItem("gatetix_events", JSON.stringify(updatedEvents));
+
+    // Update displayed event
     setEvent((previous) => ({
       ...previous,
       tiers: previous.tiers.map((t) =>
         t.name === order.tier
           ? {
               ...t,
-              sold: Number(t.sold || 0) + order.quantity,
+              sold: Number(t.sold || 0) + Number(order.quantity),
             }
-          : t
+          : t,
       ),
     }));
 
-    alert("Payment successful! Your ticket has been created.");
+    // Notify dashboard and other components
+    window.dispatchEvent(new Event("gatetix-data-updated"));
+
+    showToast("Payment successful! Your ticket has been created.", "success");
 
     setOrder(null);
     navigate("/my-tickets");
@@ -298,9 +361,7 @@ export default function EventDetail() {
         <div className="bg-white max-w-md w-full p-8 rounded-2xl shadow-sm text-center">
           <div className="text-5xl mb-4">🎟️</div>
 
-          <h2 className="text-2xl font-bold text-slate-900">
-            Event Not Found
-          </h2>
+          <h2 className="text-2xl font-bold text-slate-900">Event Not Found</h2>
 
           <p className="text-slate-500 mt-3">
             This event may have been removed or its ID is incorrect.
@@ -318,15 +379,11 @@ export default function EventDetail() {
   }
 
   const totalAvailable = event.tiers.reduce(
-    (total, t) =>
-      total +
-      Math.max(0, Number(t.quantity) - Number(t.sold || 0)),
-    0
+    (total, t) => total + Math.max(0, Number(t.quantity) - Number(t.sold || 0)),
+    0,
   );
 
-  const selectedTier = event.tiers.find(
-    (t) => String(t.id) === String(tier)
-  );
+  const selectedTier = event.tiers.find((t) => String(t.id) === String(tier));
 
   const orderMinutes = Math.floor(timeLeft / 60);
   const orderSeconds = String(timeLeft % 60).padStart(2, "0");
@@ -334,7 +391,6 @@ export default function EventDetail() {
   return (
     <div className="min-h-screen bg-slate-100 py-8 px-4">
       <div className="max-w-6xl mx-auto">
-
         {/* TOP NAVIGATION */}
         <button
           onClick={() => navigate("/")}
@@ -387,10 +443,8 @@ export default function EventDetail() {
 
         {/* MAIN CONTENT */}
         <div className="grid lg:grid-cols-3 gap-8">
-
           {/* EVENT DETAILS AND TICKETS */}
           <div className="lg:col-span-2 space-y-8">
-
             {/* ABOUT EVENT */}
             <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-200">
               <h2 className="text-2xl font-bold text-slate-900 mb-4">
@@ -424,7 +478,7 @@ export default function EventDetail() {
                 {event.tiers.map((t) => {
                   const remaining = Math.max(
                     0,
-                    Number(t.quantity) - Number(t.sold || 0)
+                    Number(t.quantity) - Number(t.sold || 0),
                   );
 
                   const isSelected = String(t.id) === String(tier);
@@ -440,9 +494,7 @@ export default function EventDetail() {
                           ? "border-amber-400 bg-amber-50"
                           : "border-slate-200 hover:border-amber-300 bg-white"
                       } ${
-                        remaining <= 0
-                          ? "opacity-50 cursor-not-allowed"
-                          : ""
+                        remaining <= 0 ? "opacity-50 cursor-not-allowed" : ""
                       }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -471,9 +523,7 @@ export default function EventDetail() {
                             ₦{Number(t.price).toLocaleString()}
                           </p>
 
-                          <p className="text-xs text-slate-400">
-                            Per ticket
-                          </p>
+                          <p className="text-xs text-slate-400">Per ticket</p>
                         </div>
                       </div>
                     </button>
@@ -496,7 +546,6 @@ export default function EventDetail() {
 
               {!order ? (
                 <div className="space-y-5">
-
                   {/* SELECTED TICKET */}
                   <div className="bg-slate-50 rounded-xl p-4">
                     <p className="text-xs text-slate-500 uppercase font-semibold mb-2">
@@ -569,7 +618,6 @@ export default function EventDetail() {
               ) : (
                 /* ORDER SUMMARY */
                 <div className="space-y-5">
-
                   <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl">
                     <p className="text-red-600 font-bold text-sm">
                       Reservation expires in
@@ -613,7 +661,10 @@ export default function EventDetail() {
                   </button>
 
                   <button
-                    onClick={() => setOrder(null)}
+                    onClick={() => {
+                      setOrder(null);
+                      showToast("Reservation cancelled.", "info");
+                    }}
                     className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 rounded-xl transition"
                   >
                     Cancel Reservation
@@ -627,11 +678,6 @@ export default function EventDetail() {
             </div>
           </div>
         </div>
-
-        {/* FOOTER */}
-        <p className="text-center text-sm text-slate-400 mt-12">
-          © 2026 GateTix. All rights reserved.
-        </p>
 
       </div>
     </div>

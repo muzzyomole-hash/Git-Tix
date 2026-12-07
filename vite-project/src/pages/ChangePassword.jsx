@@ -2,16 +2,16 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 export default function ChangePassword() {
   const { user, updateUser } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
 
   const requirements = [
     {
@@ -38,31 +38,35 @@ export default function ChangePassword() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    setError("");
-    setMessage("");
 
     if (!user) {
-      setError("Please log in first.");
+      showToast("Please log in first.", "error");
       return;
     }
 
     if (currentPassword !== user.password) {
-      setError("Your current password is incorrect.");
+      showToast("Your current password is incorrect.", "error");
       return;
     }
 
     if (!passwordIsValid) {
-      setError("Your new password does not meet all the requirements.");
+      showToast(
+        "Your new password does not meet all the requirements.",
+        "error"
+      );
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError("Your new passwords do not match.");
+      showToast("Your new passwords do not match.", "error");
       return;
     }
 
     if (currentPassword === newPassword) {
-      setError("Your new password must be different from your current password.");
+      showToast(
+        "Your new password must be different from your current password.",
+        "error"
+      );
       return;
     }
 
@@ -71,7 +75,7 @@ export default function ChangePassword() {
       password: newPassword,
     });
 
-    setMessage("Password changed successfully!");
+    showToast("Password changed successfully!", "success");
 
     setTimeout(() => {
       navigate("/profile");
@@ -83,12 +87,15 @@ export default function ChangePassword() {
       <div className="min-h-screen bg-slate-100 flex items-center justify-center p-6">
         <div className="bg-white p-8 rounded-2xl shadow-md text-center max-w-md w-full">
           <div className="text-4xl mb-4">🔒</div>
+
           <h1 className="text-2xl font-bold text-slate-900 mb-2">
             Login Required
           </h1>
+
           <p className="text-slate-500 mb-6">
             Please log in to change your password.
           </p>
+
           <Link
             to="/login"
             className="inline-block bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-6 py-3 rounded-lg transition"
@@ -102,7 +109,6 @@ export default function ChangePassword() {
 
   return (
     <div className="min-h-screen bg-slate-100 py-10 px-4">
-
       <div className="max-w-5xl mx-auto">
 
         {/* PAGE HEADER */}
@@ -259,25 +265,15 @@ export default function ChangePassword() {
                   />
                 </div>
 
-                {/* ERROR MESSAGE */}
-                {error && (
-                  <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-sm">
-                    {error}
-                  </div>
-                )}
-
-                {/* SUCCESS MESSAGE */}
-                {message && (
-                  <div className="bg-green-50 border border-green-200 text-green-700 p-4 rounded-xl text-sm">
-                    ✓ {message}
-                  </div>
-                )}
-
                 {/* BUTTONS */}
                 <div className="flex flex-col sm:flex-row gap-3 pt-2">
                   <button
                     type="submit"
-                    disabled={!passwordIsValid || !currentPassword || !confirmPassword}
+                    disabled={
+                      !passwordIsValid ||
+                      !currentPassword ||
+                      !confirmPassword
+                    }
                     className="flex-1 bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold py-3 rounded-xl transition disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed"
                   >
                     Update Password
